@@ -63,7 +63,7 @@
                   Some $ comp-inspect |Store safe-store $ {} (:bottom 0)
                   , None
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (-> respo.schema/Component) (:features :io :state)
+          :schema $ quote $ Fn (Map Tag Dynamic) (-> respo.schema/Component) (:features :io :state) (:open :decode)
         'comp-margin $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-margin ()
             div $ {} $ :class-name style-margin
@@ -230,7 +230,7 @@
         'comp-sidebar $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-sidebar (states groups selected-group)
             let
-                add-plugin $ use-prompt (>> states :add) ({})
+                add-plugin $ respo-alerts.core/use-prompt-with (>> states :add) ({}) app.schema/alert-state-op
               div
                 {} $ :class-name style-sidebar
                 div
@@ -358,7 +358,7 @@
                 done? $ decode-map-as
                   .unwrap-or (get task :done) false
                   , 'Bool
-                remove-plugin $ use-confirm (>> states :remove) ({})
+                remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
               create-element :section
                 {}
                   :class-name $ str-spaced css/row-middle style-task-base
@@ -432,7 +432,7 @@
                     , &unit
                 .render remove-plugin
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic State) (Map Tag Dynamic) Number (-> respo.schema/Component) (:generics State) (:features :state)
+          :schema $ quote $ Fn (Map Dynamic State) (Map Tag Dynamic) Number (-> respo.schema/Component) (:generics State) (:features :io :state)
         'style-done $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn style-done (done?)
             {} $ :color $ if done? (hsl 100 20 60) (hsl 20 90 80)
@@ -483,6 +483,7 @@
           :schema $ quote $ Fn Input
             -> $ Map String $ Map Tag Dynamic
             :generics Input
+            :open :decode
         'by-touch-time $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn by-touch-time (entry-a entry-b)
             let[] (_key entry-a-value) entry-a $ let[] (_key entry-b-value) entry-b $ &compare
@@ -501,12 +502,13 @@
         'comp-group-banner $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-group-banner (states group)
             let
-                edit-plugin $ use-prompt (>> states :edit)
+                edit-plugin $ respo-alerts.core/use-prompt-with (>> states :edit)
                   {} $ :initial $ decode-map-as
                     .unwrap-or (get group :text) |
                     , 'String
-                add-plugin $ use-prompt (>> states :add) ({})
-                remove-plugin $ use-confirm (>> states :remove) ({})
+                  , app.schema/alert-state-op
+                add-plugin $ respo-alerts.core/use-prompt-with (>> states :add) ({}) app.schema/alert-state-op
+                remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
               div
                 {} $ :class-name css/row-parted
                 div
@@ -652,7 +654,10 @@
                           hint-fn $ Fn respo.schema/RespoEvent
                             Fn app.schema/Op $ -> Unit
                             -> Unit
-                          d! $ app.schema/Op :states cursor $ update state :fold-done? not
+                          d! $ app.schema/Op :states cursor $ assoc state :fold-done?
+                            not $ decode-map-as
+                              .unwrap $ get state :fold-done?
+                              , Bool
                           , &unit
                     , None
                   if
@@ -754,7 +759,7 @@
               println |Unknown-op: raw
             , &unit
           :examples $ []
-          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state)
+          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state) (:open :decode)
         'get-mount-target $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get-mount-target ()
             .unwrap $ respo-browser/query-selector |.app
@@ -784,7 +789,7 @@
           :schema $ quote respo.dom/DomElement
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (nil? build-errors)
+            if (js-nullish? build-errors)
               do (clear-cache!) (remove-watch! *store :rerender)
                 add-watch! *store :rerender $ fn (s prev) (render-app!)
                 render-app!
@@ -836,6 +841,11 @@
             :show-sidebar
           :examples $ []
           :schema $ quote EnumDef
+        'alert-state-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn alert-state-op (cursor payload)
+            app.schema/Op :states cursor $ decode-map-as payload $ Map respo.schema/CoordKey Dynamic
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> Op) (:open :decode)
         'group $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def group
             {} (:text nil) (:id nil)
@@ -902,7 +912,12 @@
               (:toggle-task group-id id)
                 update-in store ([] :groups group-id :tasks id)
                   fn (task)
-                    -> (.unwrap-or task schema/task) (update :done not) (assoc :touched-time op-time) (assoc :done-time op-time)
+                    -> (.unwrap-or task schema/task)
+                      assoc :done $ not $ decode-map-as
+                        .unwrap $ get (.unwrap-or task schema/task) :done
+                        , Bool
+                      assoc :touched-time op-time
+                      assoc :done-time op-time
               (:touch-task group-id id)
                 assoc-in store ([] :groups group-id :tasks id :touched-time) op-time
               (:set-router selection)
