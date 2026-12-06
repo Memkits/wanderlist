@@ -767,7 +767,7 @@
           :schema $ quote $ Fn (-> respo.dom/DomElement) (:features :js-ffi)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             println "|Running mode:" $ if config/dev? |dev |release
             let
                 raw $ js/window.localStorage.getItem |wanderlist
@@ -778,7 +778,7 @@
                 , &unit
             render-app!
             add-watch! *store :rerender $ fn (s p) (render-app!)
-            set! js/window.onbeforeunload save-local-storage!
+            calcit.js/set! js/window.onbeforeunload save-local-storage!
             println "|App started."
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
