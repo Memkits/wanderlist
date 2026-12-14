@@ -500,24 +500,19 @@
             let
                 cursor $ match (get states :cursor)
                   (:some value)
-                    match
-                      try-decode-map-as value $ List respo.schema/CoordKey
-                      (:ok c) c
-                      (:err _) ([])
+                    decode-map-as value $ List respo.schema/CoordKey
                   (:none) ([])
                 tasks $ :tasks group
                 fold-done? $ match (get states :data)
                   (:some value)
-                    match
-                      try-decode-map-as value $ Map Tag app.comp.todolist/TodoViewField
-                      (:ok m)
-                        match (get m :fold-done?)
-                          (:some f)
-                            match f
-                              (Bool b) b
-                              _ true
-                          (:none) true
-                      (:err _) true
+                    let
+                        m $ decode-map-as value $ Map Tag app.comp.todolist/TodoViewField
+                      match (get m :fold-done?)
+                        (:some f)
+                          match f
+                            (Bool b) b
+                            _ true
+                        (:none) true
                   (:none) true
                 todo-tasks $ .filter-kv tasks $ fn (_id task)
                   hint-fn $ Fn String app.schema/Task $ -> Bool

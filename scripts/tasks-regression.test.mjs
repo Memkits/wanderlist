@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { registerHooks } from "node:module";
+import * as rt from "../js-out/$runtime.mjs";
 import * as c from "../js-out/calcit.core.mjs";
 import { Op, store } from "../js-out/app.schema.mjs";
 import { updater } from "../js-out/app.updater.mjs";
@@ -27,7 +28,7 @@ function handler(node, kind, label = "") {
     if (c.option_$o_some_$q_(fn)) return c.option_$o_unwrap(fn);
   }
   const children = c.get(node, t.children);
-  if (c.option_$o_some_$q_(children)) for (const pair of c.option_$o_unwrap(children).toArray()) {
+  if (c.option_$o_some_$q_(children)) for (const pair of c.option_$o_unwrap(children)) {
     if (c.option_$o_none_$q_(field(pair, t.node))) continue;
     const found = handler(child_pair_value(pair), kind, label);
     if (found) return found;
@@ -46,7 +47,7 @@ test("group row callbacks select and rename the correct group", () => {
   const db = initial();
   const node = with_memo_frame(() => comp_group_line(group(db), 0, false));
   const selected = dispatch(handler(node, t.click), db);
-  assert.equal(field(field(selected, t.router), t["group-id"]), "g");
+  assert.equal(c.option_$o_unwrap(field(field(selected, t.router), t["group-id"])), "g");
   const renamed = dispatch(handler(node, t.input), db, event__GT_edn({ type: "input", target: { value: "renamed", checked: false } }));
   assert.equal(field(group(renamed), t.text), "renamed");
 });
@@ -84,10 +85,10 @@ test("task view defaults missing state but rejects explicit invalid values", () 
 test("Alerts prompt opening and completion integrate through a single nominal Op dispatcher", () => {
   let db = initial();
   const cursor = c._$L_(t.root);
-  const node = with_memo_frame(() => comp_sidebar(map(t.cursor, cursor), field(db, t.groups), c.get(field(db, t.router), t["group-id"])));
+  const node = with_memo_frame(() => comp_sidebar(map(t.cursor, cursor), field(db, t.groups), field(field(db, t.router), t["group-id"])));
   const dispatchOp = (...args) => {
     assert.equal(args.length, 1);
-    assert.equal(c.option_$o_unwrap(c.enum_definition(args[0])), Op);
+    assert.equal(args[0]?.__enum, "app.schema/Op");
     db = updater(db, args[0], "prompt-group", 300);
   };
   const fn = handler(node, t.click);
