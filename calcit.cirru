@@ -13,57 +13,48 @@
         'comp-container $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-container (store)
             let
-                safe-store $ if (map? store) store $ {}
-                router $ .unwrap-or (get safe-store :router) ({})
-                safe-router $ if (map? router)
-                  decode-map-as router $ Map Tag Dynamic
-                  {}
-                group-id-option $ .map (get safe-router :group-id)
-                  fn (id) (decode-map-as id 'String)
-                states $ .unwrap-or (get safe-store :states) ({})
-                safe-states $ if (map? states)
-                  decode-map-as states $ Map respo.schema/CoordKey Dynamic
-                  {}
-                groups $ .unwrap-or (get safe-store :groups) ({})
-                safe-groups $ if (map? groups)
-                  decode-map-as groups $ Map String $ Map Tag Dynamic
-                  {}
+                router $ :router store
+                group-id-option $ :group-id router
+                states $ :states store
+                groups $ :groups store
               div
                 {} $ :class-name $ str-spaced css/fullscreen css/global css/row style-root
                 comp-margin
-                if
-                  decode-map-as
-                    .unwrap-or (get safe-store :show-sidebar?) false
-                    , 'Bool
-                  comp-sidebar (>> safe-states :group) safe-groups group-id-option
-                  div
+                if (:show-sidebar? store)
+                  respo.schema/RenderNode :component $ comp-sidebar (>> states :group) groups group-id-option
+                  respo.schema/RenderNode :element $ div
                     {} $ :class-name style-collapsed-sidebar
                     comp-icon :sidebar
                       {} (:font-size 16)
                         :color $ hsl 0 0 80
                         :cursor :pointer
-                      fn (e d!)
+                      fn (_e d!)
                         hint-fn $ Fn respo.schema/RespoEvent
-                          Fn app.schema/Op $ -> Unit
+                          Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
+                          :features :io :state
                         d! $ app.schema/Op :show-sidebar
                         , &unit
                 div $ {} $ :class-name style-divider
                 div
                   {} $ :class-name $ str-spaced css/expand style-main-panel
-                  match
-                    .unwrap-or (get safe-router :name) :table
-                    :table $ if-let (group-id group-id-option)
-                      comp-todolist (>> safe-states group-id)
-                        .unwrap-or (get safe-groups group-id) ({})
-                      comp-placeholder
-                    _ $ div ({}) (<> |router-not-matching-a-page)
+                  match (:name router)
+                    :table $ match group-id-option
+                      (:some group-id)
+                        match (get groups group-id)
+                          (:some group)
+                            respo.schema/RenderNode :component $ comp-todolist (>> states group-id) group
+                          (:none)
+                            respo.schema/RenderNode :component $ comp-placeholder
+                      (:none)
+                        respo.schema/RenderNode :component $ comp-placeholder
+                    _ $ respo.schema/RenderNode :element $ div ({}) (<> |router-not-matching-a-page)
                 comp-margin
                 if dev?
-                  Some $ comp-inspect |Store safe-store $ {} (:bottom 0)
+                  Some $ comp-inspect |Store store $ {} (:bottom 0)
                   , None
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) (-> respo.schema/Component) (:features :io :state) (:open :decode)
+          :schema $ quote $ Fn app.schema/Store (-> respo.schema/Component) (:features :io :js-ffi :state)
         'comp-margin $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-margin ()
             div $ {} $ :class-name style-margin
@@ -133,46 +124,39 @@
         'comp-group-line $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-group-line (group index selected?)
             let
-                todo-size $ .len $ .filter-kv
-                  decode-map-as
-                    .unwrap-or (get group :tasks) ({})
-                    Map String $ Map Tag Dynamic
-                  fn (id task)
-                    not $ decode-map-as
-                      .unwrap-or (get task :done) false
-                      , 'Bool
+                todo-size $ .len $ .filter-kv (:tasks group)
+                  fn (_id task)
+                    hint-fn $ Fn String app.schema/Task $ -> Bool
+                    not $ :done task
               div
                 {} (:class-name style-group-base)
                   :style $ style-group index selected? $ > todo-size 0
-                  :on-click $ fn (e d!)
+                  :on-click $ fn (_e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    d! $ app.schema/Op :set-router $ Some
-                      decode-map-as
-                        .unwrap $ get group :id
-                        , 'String
+                      :features :io :state
+                    d! $ app.schema/Op :set-router $ Some (:id group)
                     , &unit
                 <> (str todo-size)
                   {} $ :class-name style-small-hint
                 space-x 8
                 span $ {}
-                  :inner-text $ decode-map-as
-                    .unwrap-or (get group :text) |
-                    , 'String
+                  :inner-text $ :text group
                   :class-name style-input
                   :on-input $ fn (e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    d! $ app.schema/Op :update-group
-                      decode-map-as
-                        .unwrap $ get group :id
-                        , 'String
-                      decode-map-as (:value e) 'String
+                      :features :io :state
+                    d! $ app.schema/Op :update-group (:id group)
+                      match
+                        try-decode-map-as (:value e) String
+                        (:ok s) s
+                        (:err _) |
                     , &unit
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) Number Bool (-> respo.schema/Component)
+          :schema $ quote $ Fn app.schema/Group Number Bool (-> respo.schema/Component) (:features :js-ffi)
         'style-group $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn style-group (index selected? todo?)
             {}
@@ -213,20 +197,10 @@
     'app.comp.sidebar $ %{} 'FileEntry
       :defs $ {}
         'by-newest-group $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn by-newest-group (group-a group-b)
-            let[] (_key group-a-value) group-a $ let[] (_key group-b-value) group-b $ &compare
-              match (get group-b-value :touched-time)
-                (:some value) (decode-map-as value 'Number)
-                (:none) 0
-              match (get group-a-value :touched-time)
-                (:some value) (decode-map-as value 'Number)
-                (:none) 0
+          :code $ quote $ defn by-newest-group (a b)
+            let[] (_aid ag) a $ let[] (_bid bg) b $ &compare (:touched-time bg) (:touched-time ag)
           :examples $ []
-          :schema $ quote $ Fn
-            Tuple String $ Map Tag V
-            Tuple String $ Map Tag V
-            -> Number
-            :generics V
+          :schema $ quote $ Fn (Tuple String app.schema/Group) (Tuple String app.schema/Group) (-> Number)
         'comp-sidebar $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-sidebar (states groups selected-group)
             let
@@ -239,16 +213,17 @@
                     {} $ :class-name css/row-middle
                     comp-icon :plus
                       {} (:font-size 20)
-                        :color $ hsl 0 00 80
+                        :color $ hsl 0 0 80
                         :cursor :pointer
-                      fn (e d!)
+                      fn (_e d!)
                         hint-fn $ Fn respo.schema/RespoEvent
-                          Fn app.schema/Op $ -> Unit
+                          Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
+                          :features :io :state
                         .show add-plugin d! $ fn (result)
                           hint-fn $ Fn String $ -> Unit
                           if
-                            not $ .blank? $ decode-map-as result 'String
+                            not $ .blank? result
                             d! $ app.schema/Op :add-group result
                           , &unit
                         , &unit
@@ -257,48 +232,38 @@
                       {} (:font-size 16)
                         :color $ hsl 0 0 80
                         :cursor :pointer
-                      fn (e d!)
+                      fn (_e d!)
                         hint-fn $ Fn respo.schema/RespoEvent
-                          Fn app.schema/Op $ -> Unit
+                          Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
+                          :features :io :state
                         d! $ app.schema/Op :hide-sidebar
                         , &unit
                 div
                   {} (:class-name style-body)
-                    :on-click $ fn (e d!)
+                    :on-click $ fn (_e d!)
                       hint-fn $ Fn respo.schema/RespoEvent
-                        Fn app.schema/Op $ -> Unit
+                        Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
+                        :features :io :state
                       d! $ app.schema/Op :set-router None
                       , &unit
                   if (empty? groups)
                     div
                       {} $ :class-name css/center
                       <> "|Add a group to start" $ {} $ :class-name style-empty-hint
-                    data-list->
+                    respo.core/keyed->
                       {} (:class-name style-box-base)
                         :style $ style-box $ .len groups
                       -> groups (.to-list) (sort by-newest-group)
                         map-indexed $ fn (index entry)
-                          hint-fn $ Fn Number
-                            Tuple String $ Map Tag Dynamic
-                            -> $ Tuple String respo.schema/Component
-                          let[] (entry-id group) entry $ assert-type
-                            [] entry-id $ let
-                                selected? $ = selected-group $ get group :id
-                              comp-group-line group index selected?
-                            Tuple String respo.schema/Component
-                        .sort-by $ fn (pair)
-                          hint-fn $ Fn (Tuple String respo.schema/Component) (-> String)
-                          let[] (id _node) pair id
+                          hint-fn $ Fn Number (Tuple String app.schema/Group) (-> respo.schema/ChildPair)
+                          let[] (entry-id group) entry $ let
+                              selected? $ = selected-group $ Some (:id group)
+                            respo.core/keyed-component entry-id $ comp-group-line group index selected?
                 .render add-plugin
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic State)
-            Map String $ Map Tag Dynamic
-            Option String
-            -> respo.schema/Component
-            :generics State
-            :features :io :state
+          :schema $ quote $ Fn respo.schema/States (Map String app.schema/Group) (Option String) (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-body $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-body
             {} $ |& $ {} (:flex |1)
@@ -355,84 +320,64 @@
         'comp-task $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-task (states task index)
             let
-                done? $ decode-map-as
-                  .unwrap-or (get task :done) false
-                  , 'Bool
+                done? $ :done task
                 remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
               create-element :section
                 {}
                   :class-name $ str-spaced css/row-middle style-task-base
                   :style $ style-task-offset index
                 comp-icon :check
-                  .merge (style-done done?)
+                  merge (style-done done?)
                     {} (:font-size |20px) (:cursor |pointer)
-                  fn (e d!)
+                  fn (_e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    d! $ app.schema/Op :toggle-task
-                      decode-map-as
-                        .unwrap $ get task :group-id
-                        , 'String
-                      decode-map-as
-                        .unwrap $ get task :id
-                        , 'String
+                      :features :io :state
+                    d! $ app.schema/Op :toggle-task (:group-id task) (:id task)
                     , &unit
                 input $ {}
-                  :value $ decode-map-as
-                    .unwrap-or (get task :text) |
-                    , 'String
+                  :value $ :text task
                   :class-name $ str-spaced |task-input style-input
                   :on-input $ fn (e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    d! $ app.schema/Op :update-task
-                      decode-map-as
-                        .unwrap $ get task :group-id
-                        , 'String
-                      decode-map-as
-                        .unwrap $ get task :id
-                        , 'String
-                      decode-map-as (:value e) 'String
+                      :features :io :state
+                    d! $ app.schema/Op :update-task (:group-id task) (:id task)
+                      match
+                        try-decode-map-as (:value e) String
+                        (:ok s) s
+                        (:err _) |
                     , &unit
                 comp-icon :arrow-up
                   {} (:font-size 14)
                     :color $ hsl 150 50 80
                     :cursor :pointer
-                  fn (e d!)
+                  fn (_e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    d! $ app.schema/Op :touch-task
-                      decode-map-as
-                        .unwrap $ get task :group-id
-                        , 'String
-                      decode-map-as
-                        .unwrap $ get task :id
-                        , 'String
+                      :features :io :state
+                    d! $ app.schema/Op :touch-task (:group-id task) (:id task)
                     , &unit
                 space-x 8
                 comp-icon :x
                   {} (:font-size 14)
                     :color $ hsl 0 100 70
                     :cursor :pointer
-                  fn (e d!)
+                  fn (_e d!)
                     hint-fn $ Fn respo.schema/RespoEvent
-                      Fn app.schema/Op $ -> Unit
+                      Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
-                    .show remove-plugin d! $ fn () $ d!
-                      app.schema/Op :rm-task
-                        decode-map-as
-                          .unwrap $ get task :group-id
-                          , 'String
-                        decode-map-as
-                          .unwrap $ get task :id
-                          , 'String
+                      :features :io :state
+                    .show remove-plugin d! $ fn ()
+                      hint-fn $ Fn $ -> Unit
+                      d! $ app.schema/Op :rm-task (:group-id task) (:id task)
                     , &unit
                 .render remove-plugin
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic State) (Map Tag Dynamic) Number (-> respo.schema/Component) (:generics State) (:features :io :state)
+          :schema $ quote $ Fn respo.schema/States app.schema/Task Number (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-done $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn style-done (done?)
             {} $ :color $ if done? (hsl 100 20 60) (hsl 20 90 80)
@@ -474,38 +419,16 @@
           :code $ quote $ defunion TodoViewField String Bool
           :examples $ []
           :schema $ quote UnionDef
-        'as-map $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn as-map (x)
-            if (map? x)
-              decode-map-as x $ Map String $ Map Tag Dynamic
-              {}
-          :examples $ []
-          :schema $ quote $ Fn Input
-            -> $ Map String $ Map Tag Dynamic
-            :generics Input
-            :open :decode
         'by-touch-time $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn by-touch-time (entry-a entry-b)
-            let[] (_key entry-a-value) entry-a $ let[] (_key entry-b-value) entry-b $ &compare
-              match (get entry-b-value :touched-time)
-                (:some value) (decode-map-as value 'Number)
-                (:none) 0
-              match (get entry-a-value :touched-time)
-                (:some value) (decode-map-as value 'Number)
-                (:none) 0
+          :code $ quote $ defn by-touch-time (a b)
+            let[] (_aid at) a $ let[] (_bid bt) b $ &compare (:touched-time bt) (:touched-time at)
           :examples $ []
-          :schema $ quote $ Fn
-            Tuple String $ Map Tag V
-            Tuple String $ Map Tag V
-            -> Number
-            :generics V
+          :schema $ quote $ Fn (Tuple String app.schema/Task) (Tuple String app.schema/Task) (-> Number)
         'comp-group-banner $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-group-banner (states group)
             let
                 edit-plugin $ respo-alerts.core/use-prompt-with (>> states :edit)
-                  {} $ :initial $ decode-map-as
-                    .unwrap-or (get group :text) |
-                    , 'String
+                  {} $ :initial $ :text group
                   , app.schema/alert-state-op
                 add-plugin $ respo-alerts.core/use-prompt-with (>> states :add) ({}) app.schema/alert-state-op
                 remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
@@ -513,42 +436,32 @@
                 {} $ :class-name css/row-parted
                 div
                   {} $ :class-name css/row-middle
-                  <>
-                    decode-map-as
-                      .unwrap-or (get group :text) |
-                      , 'String
+                  <> (:text group)
                     {} (:font-size 20) (:font-family ui/font-fancy)
                   space-x 8
                   span
-                    {} $ :on-click $ fn (e d!)
+                    {} $ :on-click $ fn (_e d!)
                       hint-fn $ Fn respo.schema/RespoEvent
-                        Fn app.schema/Op $ -> Unit
+                        Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
+                        :features :io :state
                       .show edit-plugin d! $ fn (result)
                         hint-fn $ Fn String $ -> Unit
-                        d! $ app.schema/Op :update-group
-                          decode-map-as
-                            .unwrap $ get group :id
-                            , 'String
-                          , result
+                        d! $ app.schema/Op :update-group (:id group) result
                         , &unit
                       , &unit
                     comp-i :edit 14 $ hsl 200 80 80
                   space-x 16
                   span
-                    {} $ :on-click $ fn (e d!)
+                    {} $ :on-click $ fn (_e d!)
                       hint-fn $ Fn respo.schema/RespoEvent
-                        Fn app.schema/Op $ -> Unit
+                        Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
+                        :features :io :state
                       .show add-plugin d! $ fn (result)
                         hint-fn $ Fn String $ -> Unit
-                        when-not
-                          .blank? $ decode-map-as result 'String
-                          d! $ app.schema/Op :add-task
-                            decode-map-as
-                              .unwrap $ get group :id
-                              , 'String
-                            , result
+                        when-not (.blank? result)
+                          d! $ app.schema/Op :add-task (:id group) result
                         , &unit
                       , &unit
                     button $ {} (:class-name css/button) (:inner-text "|Add task")
@@ -557,24 +470,23 @@
                     {} (:font-size 14)
                       :color $ hsl 200 80 80
                       :cursor |pointer
-                    fn (e d!)
+                    fn (_e d!)
                       hint-fn $ Fn respo.schema/RespoEvent
-                        Fn app.schema/Op $ -> Unit
+                        Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
-                      d! $ app.schema/Op :touch-group $ decode-map-as
-                        .unwrap $ get group :id
-                        , 'String
+                        :features :io :state
+                      d! $ app.schema/Op :touch-group $ :id group
                       , &unit
                   space-x 8
                   span
-                    {} $ :on-click $ fn (e d!)
+                    {} $ :on-click $ fn (_e d!)
                       hint-fn $ Fn respo.schema/RespoEvent
-                        Fn app.schema/Op $ -> Unit
+                        Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
+                        :features :io :state
                       .show remove-plugin d! $ fn ()
-                        d! $ app.schema/Op :rm-group $ decode-map-as
-                          .unwrap $ get group :id
-                          , 'String
+                        hint-fn $ Fn $ -> Unit
+                        d! $ app.schema/Op :rm-group $ :id group
                         d! $ app.schema/Op :set-router None
                       , &unit
                     comp-i :x 14 $ hsl 0 100 70
@@ -582,46 +494,46 @@
                 .render add-plugin
                 .render remove-plugin
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic State) (Map Tag Dynamic) (-> respo.schema/Component) (:generics State) (:features :io :state)
+          :schema $ quote $ Fn respo.schema/States app.schema/Group (-> respo.schema/Component) (:features :io :js-ffi :state)
         'comp-todolist $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-todolist (states group)
             let
                 cursor $ match (get states :cursor)
                   (:some value)
-                    decode-map-as value $ List respo.schema/CoordKey
+                    match
+                      try-decode-map-as value $ List respo.schema/CoordKey
+                      (:ok c) c
+                      (:err _) ([])
                   (:none) ([])
-                tasks $ as-map $ .unwrap-or (get group :tasks) ({})
-                state $ match (get states :data)
+                tasks $ :tasks group
+                fold-done? $ match (get states :data)
                   (:some value)
-                    decode-map-as value $ Map Tag app.comp.todolist/TodoViewField
-                  (:none)
-                    {} (:draft |) (:fold-done? true)
-                todo-tasks $ .filter-kv tasks $ fn (id task)
-                  not $ decode-map-as
-                    .unwrap-or (get task :done) false
-                    , 'Bool
-                done-tasks $ .filter-kv tasks $ fn (id task)
-                  decode-map-as
-                    .unwrap-or (get task :done) false
-                    , 'Bool
-                render-task-list $ fn (tasks)
-                  hint-fn $ Fn
-                    Map String $ Map Tag Dynamic
-                    -> respo.schema/Element
-                  data-list->
+                    match
+                      try-decode-map-as value $ Map Tag app.comp.todolist/TodoViewField
+                      (:ok m)
+                        match (get m :fold-done?)
+                          (:some f)
+                            match f
+                              (Bool b) b
+                              _ true
+                          (:none) true
+                      (:err _) true
+                  (:none) true
+                todo-tasks $ .filter-kv tasks $ fn (_id task)
+                  hint-fn $ Fn String app.schema/Task $ -> Bool
+                  not $ :done task
+                done-tasks $ .filter-kv tasks $ fn (_id task)
+                  hint-fn $ Fn String app.schema/Task $ -> Bool
+                  :done task
+                render-task-list $ fn (items)
+                  hint-fn $ Fn (Map String app.schema/Task) (-> respo.schema/Element) (:features :io :js-ffi :state)
+                  respo.core/keyed->
                     {} (:class-name style-list-base)
-                      :style $ style-list-height $ .len tasks
-                    -> tasks (.to-list) (sort by-touch-time)
+                      :style $ style-list-height $ .len items
+                    -> items (.to-list) (sort by-touch-time)
                       map-indexed $ fn (idx entry)
-                        hint-fn $ Fn Number
-                          Tuple String $ Map Tag Dynamic
-                          -> $ Tuple String respo.schema/Component
-                        let[] (id task) entry $ assert-type
-                          [] id $ comp-task (>> states id) task idx
-                          Tuple String respo.schema/Component
-                      .sort-by $ fn (pair)
-                        hint-fn $ Fn (Tuple String respo.schema/Component) (-> String)
-                        let[] (id _node) pair id
+                        hint-fn $ Fn Number (Tuple String app.schema/Task) (-> respo.schema/ChildPair)
+                        let[] (id task) entry $ respo.core/keyed-component id $ comp-task (>> states id) task idx
               div
                 {} $ :class-name style-todolist
                 comp-group-banner (>> states :group) group
@@ -641,33 +553,25 @@
                         :color $ hsl 0 0 80
                         :font-size 14
                       space-x 8
-                      comp-icon
-                        if
-                          decode-map-as
-                            .unwrap-or (get state :fold-done?) true
-                            , 'Bool
-                          , :eye-off :eye
+                      comp-icon (if fold-done? :eye-off :eye)
                         {} (:font-size 16)
                           :color $ hsl 200 80 80
                           :cursor :pointer
-                        fn (e d!)
+                        fn (_e d!)
                           hint-fn $ Fn respo.schema/RespoEvent
-                            Fn app.schema/Op $ -> Unit
+                            Fn app.schema/Op (-> Unit) (:features :io :state)
                             -> Unit
-                          d! $ app.schema/Op :states cursor $ assoc state :fold-done?
-                            not $ decode-map-as
-                              .unwrap $ get state :fold-done?
-                              , Bool
+                            :features :io :state
+                          d! $ app.schema/Op :states cursor $ {}
+                            :draft $ respo.schema/state-value |
+                            :fold-done? $ respo.schema/state-value $ not fold-done?
                           , &unit
                     , None
-                  if
-                    not $ decode-map-as
-                      .unwrap-or (get state :fold-done?) true
-                      , 'Bool
+                  if (not fold-done?)
                     Some $ render-task-list done-tasks
                     , None
           :examples $ []
-          :schema $ quote $ Fn (Map Dynamic StateValue) (Map Tag Dynamic) (-> respo.schema/Component) (:generics StateValue) (:features :io :state)
+          :schema $ quote $ Fn respo.schema/States app.schema/Group (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-body $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle style-body
             {} $ |& $ {} (:padding-bottom |120px)
@@ -734,7 +638,7 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref (Map Tag Dynamic)
+          :schema $ quote $ Ref schema/Store (:open :cache)
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ js/console.log op
@@ -743,23 +647,6 @@
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
-        'dispatch-from-view! $ %{} 'CodeEntry
-          :doc "|Normalize the anonymous :states still emitted by legacy Alerts callbacks."
-          :code $ quote $ defn dispatch-from-view! (raw)
-            if (enum? raw)
-              if
-                = (enum-definition raw) (Some app.schema/Op)
-                dispatch! $ decode-map-as raw 'app.schema/Op
-                match raw
-                  (:states cursor state)
-                    dispatch! $ app.schema/Op :states
-                      decode-map-as cursor $ List respo.schema/CoordKey
-                      decode-map-as state $ Map respo.schema/CoordKey Dynamic
-                  _ $ println |Unknown-op: raw
-              println |Unknown-op: raw
-            , &unit
-          :examples $ []
-          :schema $ quote $ Fn Input (-> Unit) (:generics Input) (:features :io :state) (:open :decode)
         'get-mount-target $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn get-mount-target ()
             .unwrap $ respo-browser/query-selector |.app
@@ -772,9 +659,10 @@
             let
                 raw $ js/window.localStorage.getItem |wanderlist
               if (js-present? raw)
-                let
-                    old-store $ parse-cirru-edn $ decode-map-as raw 'String
-                  reset! *store $ decode-map-as old-store $ Map Tag Dynamic
+                match
+                  schema/decode-store-text $ decode-map-as raw 'String
+                  (:some old-store) (reset! *store old-store)
+                  (:none) &unit
                 , &unit
             render-app!
             add-watch! *store :rerender $ fn (s p) (render-app!)
@@ -793,8 +681,12 @@
               do (clear-cache!) (remove-watch! *store :rerender)
                 add-watch! *store :rerender $ fn (s prev) (render-app!)
                 render-app!
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                let
+                    show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
+                  show-hud! |ok~ |Ok
+              let
+                  show-hud-err! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :io :js-ffi)
+                show-hud-err! |error build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -802,12 +694,12 @@
           :code $ quote $ defn render-app! ()
             render-with! mount-target
               fn () $ comp-container @*store
-              , dispatch-from-view!
+              , dispatch!
           :examples $ []
-          :schema $ quote $ Fn (-> Unit) (:features :io :state)
+          :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'save-local-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn save-local-storage! (_event)
-            js/window.localStorage.setItem |wanderlist $ format-cirru-edn $ assoc @*store :states ({})
+            js/window.localStorage.setItem |wanderlist $ format-cirru-edn $ schema/encode-store @*store
             , &unit
           :examples $ []
           :schema $ quote $ Fn js-ffi.browser/EventHost (-> Unit) (:features :js-ffi :state)
@@ -824,9 +716,16 @@
             respo.ffi.browser :as respo-browser
     'app.schema $ %{} 'FileEntry
       :defs $ {}
+        'Group $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct Group (:id String) (:text String)
+            :tasks $ Map String app.schema/Task
+            :created-time Number
+            :touched-time Number
+          :examples $ []
+          :schema $ quote StructDef
         'Op $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defenum Op
-            :states (List respo.schema/CoordKey) (Map respo.schema/CoordKey Dynamic)
+            :states (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo.schema/StateValue)
             :add-group String
             :rm-group String
             :update-group String String
@@ -841,33 +740,65 @@
             :show-sidebar
           :examples $ []
           :schema $ quote EnumDef
-        'alert-state-op $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn alert-state-op (cursor payload)
-            app.schema/Op :states cursor $ decode-map-as payload $ Map respo.schema/CoordKey Dynamic
+        'PersistedStore $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct PersistedStore (:version Number)
+            :groups $ Map String app.schema/Group
+            :router app.schema/Router
+            :show-sidebar? Bool
           :examples $ []
-          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map Dynamic Dynamic) (-> Op) (:open :decode)
+          :schema $ quote StructDef
+        'Router $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct Router (:name Tag)
+            :group-id $ Option String
+          :examples $ []
+          :schema $ quote StructDef
+        'Store $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct Store (:version Number)
+            :groups $ Map String app.schema/Group
+            :router app.schema/Router
+            :show-sidebar? Bool
+            :states $ Map respo.schema/CoordKey respo.schema/StateValue
+          :examples $ []
+          :schema $ quote StructDef
+        'Task $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct Task (:id String) (:group-id String) (:text String) (:done Bool) (:created-time Number) (:touched-time Number)
+            :done-time $ Option Number
+          :examples $ []
+          :schema $ quote StructDef
+        'alert-state-op $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn alert-state-op (cursor payload) (app.schema/Op :states cursor payload)
+          :examples $ []
+          :schema $ quote $ Fn (List respo.schema/CoordKey) (Map respo.schema/CoordKey respo.schema/StateValue) (-> Op)
+        'decode-store-text $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-store-text (raw)
+            match (try-parse-cirru-edn-as raw app.schema/PersistedStore)
+              (:ok persisted)
+                Some $ Store :version (:version persisted) :groups (:groups persisted) :router (:router persisted) :show-sidebar? (:show-sidebar? persisted) :states $ {}
+              (:err _) None
+          :examples $ []
+          :schema $ quote $ Fn String
+            -> $ Option Store
+            :open :decode
+        'encode-store $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn encode-store (store)
+            PersistedStore :version (:version store) :groups (:groups store) :router (:router store) :show-sidebar? $ :show-sidebar? store
+          :examples $ []
+          :schema $ quote $ Fn Store (-> PersistedStore)
         'group $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def group
-            {} (:text nil) (:id nil)
-              :tasks $ noted task $ {}
-              :created-time nil
-              :touched-time nil
+            Group :id | :text | :tasks ({}) :created-time 0 :touched-time 0
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote Group
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
-            {} (:version 2)
-              :groups $ noted group $ {}
-              :router $ {} $ :name :table
-              :show-sidebar? true
-              :states $ {}
+            Store :version 2 :groups ({}) :router (Router :name :table :group-id None) :show-sidebar? true :states $ {}
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote Store
         'task $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def task
-            {} (:id nil) (:text nil) (:done false) (:created-time nil) (:touched-time nil) (:done-time nil)
+            Task :id | :group-id | :text | :done false :created-time 0 :touched-time 0 :done-time None
           :examples $ []
-          :schema $ quote $ Map Tag Dynamic
+          :schema $ quote Task
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.schema
           :require $ hsl.core :refer $ hsl
@@ -877,81 +808,108 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor s)
-                assoc store :states $ update-state-map
-                  decode-map-as
-                    .unwrap-or (get store :states) ({})
-                    Map respo.schema/CoordKey Dynamic
-                  , cursor s
+                assoc store :states $ update-state-map (:states store) cursor s
               (:add-group op-data)
-                -> store $ update :groups $ fn (task-groups)
-                  assoc task-groups op-id $ .merge schema/group $ {} (:id op-id)
-                    :text $ decode-map-as op-data 'String
-                    :created-time op-time
-                    :touched-time op-time
+                assoc store :groups $ assoc (:groups store) op-id $ schema/Group :id op-id :text op-data :tasks ({}) :created-time op-time :touched-time op-time
               (:rm-group id)
-                decode-map-as
-                  dissoc-in store $ [] :groups $ decode-map-as id 'String
-                  Map Tag Dynamic
+                assoc store :groups $ dissoc (:groups store) id
               (:update-group id text)
-                assoc-in store ([] :groups id :text) text
+                match
+                  get (:groups store) id
+                  (:some group)
+                    assoc store :groups $ assoc (:groups store) id $ assoc group :text text
+                  (:none) store
               (:touch-group gid)
-                assoc-in store
-                  [] :groups (decode-map-as gid 'String) :touched-time
-                  , op-time
+                match
+                  get (:groups store) gid
+                  (:some group)
+                    assoc store :groups $ assoc (:groups store) gid $ assoc group :touched-time op-time
+                  (:none) store
               (:add-task group-id text)
-                assoc-in store ([] :groups group-id :tasks op-id)
-                  .merge schema/task $ {} (:id op-id) (:group-id group-id) (:text text) (:created-time op-time) (:touched-time op-time)
+                match
+                  get (:groups store) group-id
+                  (:some group)
+                    let
+                        next-task $ schema/Task :id op-id :group-id group-id :text text :done false :created-time op-time :touched-time op-time :done-time None
+                        next-group $ assoc group :tasks $ assoc (:tasks group) op-id next-task
+                      assoc store :groups $ assoc (:groups store) group-id next-group
+                  (:none) store
               (:rm-task group-id id)
-                update-in store ([] :groups group-id :tasks)
-                  fn (tasks)
-                    dissoc
-                      .unwrap-or tasks $ {}
-                      , id
+                match
+                  get (:groups store) group-id
+                  (:some group)
+                    let
+                        next-group $ assoc group :tasks $ dissoc (:tasks group) id
+                      assoc store :groups $ assoc (:groups store) group-id next-group
+                  (:none) store
               (:update-task group-id id text)
-                assoc-in store ([] :groups group-id :tasks id :text) text
+                match
+                  get (:groups store) group-id
+                  (:some group)
+                    match
+                      get (:tasks group) id
+                      (:some task)
+                        let
+                            next-group $ assoc group :tasks $ assoc (:tasks group) id (assoc task :text text)
+                          assoc store :groups $ assoc (:groups store) group-id next-group
+                      (:none) store
+                  (:none) store
               (:toggle-task group-id id)
-                update-in store ([] :groups group-id :tasks id)
-                  fn (task)
-                    -> (.unwrap-or task schema/task)
-                      assoc :done $ not $ decode-map-as
-                        .unwrap $ get (.unwrap-or task schema/task) :done
-                        , Bool
-                      assoc :touched-time op-time
-                      assoc :done-time op-time
+                match
+                  get (:groups store) group-id
+                  (:some group)
+                    match
+                      get (:tasks group) id
+                      (:some task)
+                        let
+                            next-task $ -> task
+                              assoc :done $ not $ :done task
+                              assoc :touched-time op-time
+                              assoc :done-time $ Some op-time
+                            next-group $ assoc group :tasks $ assoc (:tasks group) id next-task
+                          assoc store :groups $ assoc (:groups store) group-id next-group
+                      (:none) store
+                  (:none) store
               (:touch-task group-id id)
-                assoc-in store ([] :groups group-id :tasks id :touched-time) op-time
+                match
+                  get (:groups store) group-id
+                  (:some group)
+                    match
+                      get (:tasks group) id
+                      (:some task)
+                        let
+                            next-group $ assoc group :tasks $ assoc (:tasks group) id (assoc task :touched-time op-time)
+                          assoc store :groups $ assoc (:groups store) group-id next-group
+                      (:none) store
+                  (:none) store
               (:set-router selection)
-                assoc store :router $ match selection
-                  (:none)
-                    {} $ :name :table
-                  (:some group-id)
-                    {} (:name :table) (:group-id group-id)
+                assoc store :router $ schema/Router :name :table :group-id selection
               (:hide-sidebar) (assoc store :show-sidebar? false)
               (:show-sidebar) (assoc store :show-sidebar? true)
-              _ $ do (println |Unknown-op: op) store
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Dynamic) schema/Op String Number
-            -> $ Map Tag Dynamic
-            :features :io
+          :schema $ quote $ Fn schema/Store schema/Op String Number (-> schema/Store) (:features :io)
           :tests $ [] $ %{} 'TestEntry (:name |typed-state-path)
             :code $ quote $ let
                 original $ assoc schema/store :states $ {}
-                  :other $ {} $ :data |keep
+                  :other $ respo.schema/state-value $ {}
+                    :data $ respo.schema/state-value |keep
+                patch $ {} $ :open (respo.schema/state-value true)
                 root $ updater original
-                  schema/Op :states ([])
-                    {} $ :open true
+                  schema/Op :states ([]) patch
                   , |id 0
                 nested $ updater original
-                  schema/Op :states ([] :panel |item 2)
-                    {} $ :open true
+                  schema/Op :states ([] :panel |item 2) patch
                   , |id 0
-              assert= (Result :ok true)
-                get-in root $ [] :states :data :open
-              assert= (Result :ok true)
-                get-in nested $ [] :states :panel |item 2 :data :open
-              assert= (Result :ok |keep)
-                get-in nested $ [] :states :other :data
-              assert= (get original :groups) (get nested :groups)
+              assert=
+                Some $ respo.schema/state-value true
+                respo.cursor/get-state-at (:states root) ([] :data :open)
+              assert=
+                Some $ respo.schema/state-value true
+                respo.cursor/get-state-at (:states nested) ([] :panel |item 2 :data :open)
+              assert=
+                Some $ respo.schema/state-value |keep
+                respo.cursor/get-state-at (:states nested) ([] :other :data)
+              assert= (:groups original) (:groups nested)
             :tags $ #{} :unit
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.updater
