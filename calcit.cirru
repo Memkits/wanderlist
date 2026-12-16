@@ -633,12 +633,13 @@
         '*store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *store schema/store
           :examples $ []
-          :schema $ quote $ Ref schema/Store (:open :cache)
+          :schema $ quote $ Ref schema/Store
         'dispatch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn dispatch! (op)
             when config/dev? $ js/console.log op
             reset! *store $ updater @*store op (generate-id!)
               decode-map-as (js/Date.now) Number
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/Op (-> Unit) (:features :io :js-ffi :state)
@@ -660,7 +661,6 @@
                   (:none) &unit
                 , &unit
             render-app!
-            add-watch! *store :rerender $ fn (s p) (render-app!)
             calcit.js/set! js/window.onbeforeunload save-local-storage!
             println "|App started."
           :examples $ []
@@ -673,9 +673,7 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (clear-cache!) (remove-watch! *store :rerender)
-                add-watch! *store :rerender $ fn (s prev) (render-app!)
-                render-app!
+              do (clear-cache!) (render-app!)
                 let
                     show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
                   show-hud! |ok~ |Ok
