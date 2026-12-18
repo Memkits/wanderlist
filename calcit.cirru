@@ -126,7 +126,6 @@
             let
                 todo-size $ .len $ .filter-kv (:tasks group)
                   fn (_id task)
-                    fn-type $ Fn String app.schema/Task $ -> Bool
                     not $ :done task
               div
                 {} (:class-name style-group-base)
@@ -257,7 +256,6 @@
                         :style $ style-box $ .len groups
                       -> groups (.to-list) (sort by-newest-group)
                         map-indexed $ fn (index entry)
-                          fn-type $ Fn Number (Tuple String app.schema/Group) (-> respo.schema/ChildPair)
                           let[] (entry-id group) entry $ let
                               selected? $ = selected-group $ Some (:id group)
                             respo.core/keyed-component entry-id $ comp-group-line group index selected?
@@ -515,11 +513,8 @@
                         (:none) true
                   (:none) true
                 todo-tasks $ .filter-kv tasks $ fn (_id task)
-                  fn-type $ Fn String app.schema/Task $ -> Bool
                   not $ :done task
-                done-tasks $ .filter-kv tasks $ fn (_id task)
-                  fn-type $ Fn String app.schema/Task $ -> Bool
-                  :done task
+                done-tasks $ .filter-kv tasks $ fn (_id task) (:done task)
                 render-task-list $ fn (items)
                   fn-type $ Fn (Map String app.schema/Task) (-> respo.schema/Element) (:features :io :js-ffi :state)
                   respo.core/keyed->
@@ -527,7 +522,6 @@
                       :style $ style-list-height $ .len items
                     -> items (.to-list) (sort by-touch-time)
                       map-indexed $ fn (idx entry)
-                        fn-type $ Fn Number (Tuple String app.schema/Task) (-> respo.schema/ChildPair)
                         let[] (id task) entry $ respo.core/keyed-component id $ comp-task (>> states id) task idx
               div
                 {} $ :class-name style-todolist
