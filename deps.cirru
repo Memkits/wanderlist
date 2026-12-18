@@ -1,5 +1,5 @@
 
-{} (:calcit-version |0.66.0)
+{} (:calcit-version |0.67.0)
   :version |0.1.3
   :dependencies $ {} (|Respo/alerts.calcit |0.14.29)
     |Respo/respo-feather.calcit |0.6.29

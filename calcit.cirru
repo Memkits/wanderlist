@@ -29,7 +29,7 @@
                         :color $ hsl 0 0 80
                         :cursor :pointer
                       fn (_e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
@@ -126,13 +126,13 @@
             let
                 todo-size $ .len $ .filter-kv (:tasks group)
                   fn (_id task)
-                    hint-fn $ Fn String app.schema/Task $ -> Bool
+                    fn-type $ Fn String app.schema/Task $ -> Bool
                     not $ :done task
               div
                 {} (:class-name style-group-base)
                   :style $ style-group index selected? $ > todo-size 0
                   :on-click $ fn (_e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -145,7 +145,7 @@
                   :inner-text $ :text group
                   :class-name style-input
                   :on-input $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -216,12 +216,12 @@
                         :color $ hsl 0 0 80
                         :cursor :pointer
                       fn (_e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
                         .show add-plugin d! $ fn (result)
-                          hint-fn $ Fn String $ -> Unit
+                          fn-type $ Fn String $ -> Unit
                           if
                             not $ .blank? result
                             d! $ app.schema/Op :add-group result
@@ -233,7 +233,7 @@
                         :color $ hsl 0 0 80
                         :cursor :pointer
                       fn (_e d!)
-                        hint-fn $ Fn respo.schema/RespoEvent
+                        fn-type $ Fn respo.schema/RespoEvent
                           Fn app.schema/Op (-> Unit) (:features :io :state)
                           -> Unit
                           :features :io :state
@@ -242,7 +242,7 @@
                 div
                   {} (:class-name style-body)
                     :on-click $ fn (_e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -257,7 +257,7 @@
                         :style $ style-box $ .len groups
                       -> groups (.to-list) (sort by-newest-group)
                         map-indexed $ fn (index entry)
-                          hint-fn $ Fn Number (Tuple String app.schema/Group) (-> respo.schema/ChildPair)
+                          fn-type $ Fn Number (Tuple String app.schema/Group) (-> respo.schema/ChildPair)
                           let[] (entry-id group) entry $ let
                               selected? $ = selected-group $ Some (:id group)
                             respo.core/keyed-component entry-id $ comp-group-line group index selected?
@@ -330,7 +330,7 @@
                   merge (style-done done?)
                     {} (:font-size |20px) (:cursor |pointer)
                   fn (_e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -340,7 +340,7 @@
                   :value $ :text task
                   :class-name $ str-spaced |task-input style-input
                   :on-input $ fn (e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -355,7 +355,7 @@
                     :color $ hsl 150 50 80
                     :cursor :pointer
                   fn (_e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
@@ -367,12 +367,12 @@
                     :color $ hsl 0 100 70
                     :cursor :pointer
                   fn (_e d!)
-                    hint-fn $ Fn respo.schema/RespoEvent
+                    fn-type $ Fn respo.schema/RespoEvent
                       Fn app.schema/Op (-> Unit) (:features :io :state)
                       -> Unit
                       :features :io :state
                     .show remove-plugin d! $ fn ()
-                      hint-fn $ Fn $ -> Unit
+                      fn-type $ Fn $ -> Unit
                       d! $ app.schema/Op :rm-task (:group-id task) (:id task)
                     , &unit
                 .render remove-plugin
@@ -441,12 +441,12 @@
                   space-x 8
                   span
                     {} $ :on-click $ fn (_e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
                       .show edit-plugin d! $ fn (result)
-                        hint-fn $ Fn String $ -> Unit
+                        fn-type $ Fn String $ -> Unit
                         d! $ app.schema/Op :update-group (:id group) result
                         , &unit
                       , &unit
@@ -454,12 +454,12 @@
                   space-x 16
                   span
                     {} $ :on-click $ fn (_e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
                       .show add-plugin d! $ fn (result)
-                        hint-fn $ Fn String $ -> Unit
+                        fn-type $ Fn String $ -> Unit
                         when-not (.blank? result)
                           d! $ app.schema/Op :add-task (:id group) result
                         , &unit
@@ -471,7 +471,7 @@
                       :color $ hsl 200 80 80
                       :cursor |pointer
                     fn (_e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
@@ -480,12 +480,12 @@
                   space-x 8
                   span
                     {} $ :on-click $ fn (_e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn app.schema/Op (-> Unit) (:features :io :state)
                         -> Unit
                         :features :io :state
                       .show remove-plugin d! $ fn ()
-                        hint-fn $ Fn $ -> Unit
+                        fn-type $ Fn $ -> Unit
                         d! $ app.schema/Op :rm-group $ :id group
                         d! $ app.schema/Op :set-router None
                       , &unit
@@ -515,19 +515,19 @@
                         (:none) true
                   (:none) true
                 todo-tasks $ .filter-kv tasks $ fn (_id task)
-                  hint-fn $ Fn String app.schema/Task $ -> Bool
+                  fn-type $ Fn String app.schema/Task $ -> Bool
                   not $ :done task
                 done-tasks $ .filter-kv tasks $ fn (_id task)
-                  hint-fn $ Fn String app.schema/Task $ -> Bool
+                  fn-type $ Fn String app.schema/Task $ -> Bool
                   :done task
                 render-task-list $ fn (items)
-                  hint-fn $ Fn (Map String app.schema/Task) (-> respo.schema/Element) (:features :io :js-ffi :state)
+                  fn-type $ Fn (Map String app.schema/Task) (-> respo.schema/Element) (:features :io :js-ffi :state)
                   respo.core/keyed->
                     {} (:class-name style-list-base)
                       :style $ style-list-height $ .len items
                     -> items (.to-list) (sort by-touch-time)
                       map-indexed $ fn (idx entry)
-                        hint-fn $ Fn Number (Tuple String app.schema/Task) (-> respo.schema/ChildPair)
+                        fn-type $ Fn Number (Tuple String app.schema/Task) (-> respo.schema/ChildPair)
                         let[] (id task) entry $ respo.core/keyed-component id $ comp-task (>> states id) task idx
               div
                 {} $ :class-name style-todolist
@@ -553,7 +553,7 @@
                           :color $ hsl 200 80 80
                           :cursor :pointer
                         fn (_e d!)
-                          hint-fn $ Fn respo.schema/RespoEvent
+                          fn-type $ Fn respo.schema/RespoEvent
                             Fn app.schema/Op (-> Unit) (:features :io :state)
                             -> Unit
                             :features :io :state
