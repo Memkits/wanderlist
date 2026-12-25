@@ -5,6 +5,8 @@ Wanderlist
 
 Demo http://r.tiye.me/Memkits/wanderlist/ .
 
+Source: <a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Memkits/wanderlist" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>
+
 ## 使用者需要注意
 
 开发工具链配对正式 **Calcit CLI / @calcit/procs 0.62.0-rc.1**，请严格更新完整模块图、重新生成 JS 并刷新。
