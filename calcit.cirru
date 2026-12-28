@@ -14,7 +14,7 @@
             let
                 router $ :router store
                 group-id-option $ :group-id router
-                states $ :states store
+                states $ bind-states-op (:states store) app.schema/alert-state-op
                 groups $ :groups store
               div
                 {} $ :class-name $ str-spaced css/fullscreen css/global css/row style-root
@@ -108,6 +108,7 @@
           app.config :refer $ dev?
           respo-ui.css :as css
           respo.css :refer $ defstyle
+          respo.hooks :refer $ bind-states-op
     'app.comp.group-line $ %{} 'FileEntry
       :defs $ {}
         'comp-group-line $ %{} 'CodeEntry
@@ -241,7 +242,7 @@
                           let[] (entry-id group) entry $ let
                               selected? $ = selected-group $ Some (:id group)
                             respo.core/keyed-component entry-id $ comp-group-line group index selected?
-                .render add-plugin
+                .ui add-plugin
           :schema $ quote $ Fn respo.schema/States (Map String app.schema/Group) (Option String) (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-body $ %{} 'CodeEntry
           :code $ quote $ defstyle style-body
@@ -294,7 +295,7 @@
           :code $ quote $ defcomp comp-task (states task index)
             let
                 done? $ :done task
-                remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
+                remove-plugin $ use-confirm (>> states :remove) ({})
               create-element :section
                 {}
                   :class-name $ str-spaced css/row-middle style-task-base
@@ -349,7 +350,7 @@
                       fn-type $ Fn (-> Unit) (:features :io :state)
                       d! $ app.schema/Op :rm-task (:group-id task) (:id task)
                     , &unit
-                .render remove-plugin
+                .ui remove-plugin
           :schema $ quote $ Fn respo.schema/States app.schema/Task Number (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-done $ %{} 'CodeEntry
           :code $ quote $ defn style-done (done?)
@@ -393,11 +394,10 @@
         'comp-group-banner $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-group-banner (states group)
             let
-                edit-plugin $ respo-alerts.core/use-prompt-with (>> states :edit)
+                edit-plugin $ use-prompt (>> states :edit)
                   {} $ :initial $ :text group
-                  , app.schema/alert-state-op
-                add-plugin $ respo-alerts.core/use-prompt-with (>> states :add) ({}) app.schema/alert-state-op
-                remove-plugin $ respo-alerts.core/use-confirm-with (>> states :remove) ({}) app.schema/alert-state-op
+                add-plugin $ use-prompt (>> states :add) ({})
+                remove-plugin $ use-confirm (>> states :remove) ({})
               div
                 {} $ :class-name css/row-parted
                 div
@@ -456,9 +456,9 @@
                         d! $ app.schema/Op :set-router None
                       , &unit
                     comp-i :x 14 $ hsl 0 100 70
-                .render edit-plugin
-                .render add-plugin
-                .render remove-plugin
+                .ui edit-plugin
+                .ui add-plugin
+                .ui remove-plugin
           :schema $ quote $ Fn respo.schema/States app.schema/Group (-> respo.schema/Component) (:features :io :js-ffi :state)
         'comp-todolist $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-todolist (states group)
