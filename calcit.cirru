@@ -56,13 +56,13 @@
         'comp-margin $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-margin ()
             div $ {} $ :class-name style-margin
-          :schema $ quote $ Fn (-> respo.schema/Component)
+          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
         'comp-placeholder $ %{} 'CodeEntry
           :code $ quote $ defcomp comp-placeholder ()
             div
               {} $ :class-name style-placeholder
               <> |Select-a-group?
-          :schema $ quote $ Fn (-> respo.schema/Component)
+          :schema $ quote $ Fn (-> respo.schema/Component) (:features :io :state)
         'style-collapsed-sidebar $ %{} 'CodeEntry
           :code $ quote $ defstyle style-collapsed-sidebar
             {} $ |& $ {} (:padding "|24px 8px") (:width |56px) (:display |flex) (:justify-content |center) (:transition-duration |200ms)
@@ -144,7 +144,7 @@
                         (:ok s) s
                         (:err _) |
                     , &unit
-          :schema $ quote $ Fn app.schema/Group Number Bool (-> respo.schema/Component) (:features :js-ffi)
+          :schema $ quote $ Fn app.schema/Group Number Bool (-> respo.schema/Component) (:features :io :js-ffi :state)
         'style-group $ %{} 'CodeEntry
           :code $ quote $ defn style-group (index selected? todo?)
             {}
